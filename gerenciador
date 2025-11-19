@@ -1,0 +1,521 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX_CLASSES 100
+#define MAX_STUDENTS_PER_CLASS 100
+#define MAX_GRADES_PER_STUDENT 10
+#define MAX_NAME_LENGTH 100
+#define MAX_MENU_OPTION 6
+
+#define MIN_AVERAGE 6.0
+#define MIN_ATTENDANCE 75.0
+
+typedef struct {
+    char name[MAX_NAME_LENGTH];
+    float grades[MAX_GRADES_PER_STUDENT];
+    int num_grades;
+    float attendance;
+} Student;
+
+typedef struct {
+    char name[MAX_NAME_LENGTH];
+    Student students[MAX_STUDENTS_PER_CLASS];
+    int num_students;
+} Class;
+
+// ✅ Funções auxiliares OBRIGATÓRIAS (do código original)
+void to_lower(char *str) {
+    for (int i = 0; str[i]; i++) {
+        str[i] = tolower(str[i]);
+    }
+}
+
+float calculate_average(float grades[], int num_grades) {
+    if (num_grades == 0) return 0.0;
+    float sum = 0.0;
+    for (int i = 0; i < num_grades; i++) {
+        sum += grades[i];
+    }
+    return sum / num_grades;
+}
+
+const char* get_final_performance(float average, float attendance) {
+    if (average >= MIN_AVERAGE && attendance >= MIN_ATTENDANCE) {
+        return "Aprovado";
+    } else {
+        return "Reprovado";
+    }
+}
+
+// ✅ Funções de I/O (do código original - corrigidas)
+int load_data(Class classes[], int *num_classes, const char *filename) {
+    FILE *file = fopen(filename, "r");
+    if (file == NULL) {
+        printf("Arquivo %s não encontrado. Criando novo.\n", filename);
+        return 0;
+    }
+
+    fscanf(file, "%d", num_classes);
+    if (*num_classes > MAX_CLASSES || *num_classes < 0) {
+        printf("Número de turmas inválido.\n");
+        fclose(file);
+        return 1;
+    }
+
+    for (int i = 0; i < *num_classes; i++) {
+        fscanf(file, "%s", classes[i].name);
+        fscanf(file, "%d", &classes[i].num_students);
+        if (classes[i].num_students > MAX_STUDENTS_PER_CLASS || classes[i].num_students < 0) {
+            printf("Número de alunos inválido na turma %s.\n", classes[i].name);
+            fclose(file);
+            return 1;
+        }
+
+        for (int j = 0; j < classes[i].num_students; j++) {
+            fscanf(file, "%s", classes[i].students[j].name);
+            fscanf(file, "%d", &classes[i].students[j].num_grades);
+            if (classes[i].students[j].num_grades > MAX_GRADES_PER_STUDENT || classes[i].students[j].num_grades < 0) {
+                printf("Número de notas inválido para o aluno %s.\n", classes[i].students[j].name);
+                fclose(file);
+                return 1;
+            }
+            for (int k = 0; k < classes[i].students[j].num_grades; k++) {
+                fscanf(file, "%f", &classes[i].students[j].grades[k]);
+                if (classes[i].students[j].grades[k] < 0.0 || classes[i].students[j].grades[k] > 10.0) {
+                    printf("Nota inválida para o aluno %s.\n", classes[i].students[j].name);
+                    fclose(file);
+                    return 1;
+                }
+            }
+            fscanf(file, "%f", &classes[i].students[j].attendance);
+            if (classes[i].students[j].attendance < 0.0 || classes[i].students[j].attendance > 100.0) {
+                printf("Presença inválida para o aluno %s.\n", classes[i].students[j].name);
+                fclose(file);
+                return 1;
+            }
+        }
+    }
+    fclose(file);
+    return 0;
+}
+
+int save_data(Class classes[], int num_classes, const char *filename) {
+    FILE *file = fopen(filename, "w");
+    if (file == NULL) {
+        printf("Erro ao abrir o arquivo %s para escrita.\n", filename);
+        return 1;
+    }
+
+    fprintf(file, "%d\n", num_classes);
+    for (int i = 0; i < num_classes; i++) {
+        fprintf(file, "%s\n", classes[i].name);
+        fprintf(file, "%d\n", classes[i].num_students);
+        for (int j = 0; j < classes[i].num_students; j++) {
+            fprintf(file, "%s\n", classes[i].students[j].name);
+            fprintf(file, "%d\n", classes[i].students[j].num_grades);
+            for (int k = 0; k < classes[i].students[j].num_grades; k++) {
+                fprintf(file, "%.2f ", classes[i].students[j].grades[k]);
+            }
+            fprintf(file, "\n");
+            fprintf(file, "%.2f\n", classes[i].students[j].attendance);
+        }
+    }
+    fclose(file);
+    return 0;
+}
+
+// ✅ Função para limpar buffer
+void clear_buffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+// ✅ Todas as funções novas implementadas
+void show_menu() {
+    printf("\n╔══════════════════════════════════════╗\n");
+    printf("║        GERENCIADOR DE TURMAS         ║\n");
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║ 1. Adicionar nova turma              ║\n");
+    printf("║ 2. Acessar dados de aluno            ║\n");
+    printf("║ 3. Listar todas as turmas            ║\n");
+    printf("║ 4. Relatório geral por turma         ║\n");
+    printf("║ 5. Editar dados de aluno             ║\n");
+    printf("║ 6. Sair                              ║\n");
+    printf("╚══════════════════════════════════════╝\n");
+    printf("Digite sua opção: ");
+}
+
+void add_new_class(Class classes[], int *num_classes) {
+    if (*num_classes >= MAX_CLASSES) {
+        printf("Limite máximo de turmas atingido.\n");
+        return;
+    }
+
+    Class *new_class = &classes[*num_classes];
+    printf("Digite o nome da nova turma: ");
+    scanf("%s", new_class->name);
+    clear_buffer();
+
+    char temp_name[MAX_NAME_LENGTH];
+    strcpy(temp_name, new_class->name);
+    to_lower(temp_name);
+    for (int i = 0; i < *num_classes; i++) {
+        char existing_name[MAX_NAME_LENGTH];
+        strcpy(existing_name, classes[i].name);
+        to_lower(existing_name);
+        if (strcmp(existing_name, temp_name) == 0) {
+            printf("Turma já existe.\n");
+            return;
+        }
+    }
+
+    printf("Digite o número de alunos na turma: ");
+    scanf("%d", &new_class->num_students);
+    clear_buffer();
+    if (new_class->num_students > MAX_STUDENTS_PER_CLASS || new_class->num_students <= 0) {
+        printf("Número de alunos inválido.\n");
+        return;
+    }
+
+    for (int j = 0; j < new_class->num_students; j++) {
+        printf("Digite o nome do aluno %d: ", j + 1);
+        scanf("%s", new_class->students[j].name);
+        clear_buffer();
+
+        printf("Digite o número de notas para %s: ", new_class->students[j].name);
+        scanf("%d", &new_class->students[j].num_grades);
+        clear_buffer();
+        if (new_class->students[j].num_grades > MAX_GRADES_PER_STUDENT || new_class->students[j].num_grades < 0) {
+            printf("Número de notas inválido.\n");
+            j--;
+            continue;
+        }
+
+        for (int k = 0; k < new_class->students[j].num_grades; k++) {
+            printf("Digite a nota %d (0-10): ", k + 1);
+            scanf("%f", &new_class->students[j].grades[k]);
+            clear_buffer();
+            if (new_class->students[j].grades[k] < 0.0 || new_class->students[j].grades[k] > 10.0) {
+                printf("Nota inválida.\n");
+                k--;
+                continue;
+            }
+        }
+
+        printf("Digite o percentual de presença (0-100): ");
+        scanf("%f", &new_class->students[j].attendance);
+        clear_buffer();
+        if (new_class->students[j].attendance < 0.0 || new_class->students[j].attendance > 100.0) {
+            printf("Presença inválida.\n");
+            j--;
+            continue;
+        }
+    }
+
+    (*num_classes)++;
+    printf("Turma e alunos adicionados com sucesso!\n");
+}
+
+void access_data(Class classes[], int num_classes) {
+    if (num_classes == 0) {
+        printf("Nenhuma turma disponível.\n");
+        return;
+    }
+
+    char chosen_class[MAX_NAME_LENGTH], chosen_student[MAX_NAME_LENGTH];
+    char temp_name[MAX_NAME_LENGTH];
+
+    printf("Turmas disponíveis:\n");
+    for (int i = 0; i < num_classes; i++) {
+        printf("- %s\n", classes[i].name);
+    }
+
+    printf("Digite o nome da turma desejada: ");
+    scanf("%s", chosen_class);
+    clear_buffer();
+    strcpy(temp_name, chosen_class);
+    to_lower(temp_name);
+
+    int class_index = -1;
+    for (int i = 0; i < num_classes; i++) {
+        char class_name_lower[MAX_NAME_LENGTH];
+        strcpy(class_name_lower, classes[i].name);
+        to_lower(class_name_lower);
+        if (strcmp(class_name_lower, temp_name) == 0) {
+            class_index = i;
+            break;
+        }
+    }
+
+    if (class_index == -1) {
+        printf("Turma não encontrada.\n");
+        return;
+    }
+
+    strcpy(chosen_class, classes[class_index].name);
+
+    printf("Alunos na turma %s:\n", chosen_class);
+    for (int j = 0; j < classes[class_index].num_students; j++) {
+        printf("- %s\n", classes[class_index].students[j].name);
+    }
+
+    printf("Digite o nome do aluno desejado: ");
+    scanf("%s", chosen_student);
+    clear_buffer();
+    strcpy(temp_name, chosen_student);
+    to_lower(temp_name);
+
+    int student_index = -1;
+    for (int j = 0; j < classes[class_index].num_students; j++) {
+        char student_name_lower[MAX_NAME_LENGTH];
+        strcpy(student_name_lower, classes[class_index].students[j].name);
+        to_lower(student_name_lower);
+        if (strcmp(student_name_lower, temp_name) == 0) {
+            student_index = j;
+            break;
+        }
+    }
+
+    if (student_index == -1) {
+        printf("Aluno não encontrado na turma.\n");
+        return;
+    }
+
+    strcpy(chosen_student, classes[class_index].students[student_index].name);
+
+    Student *student = &classes[class_index].students[student_index];
+    printf("\nInformações do aluno %s na turma %s:\n", chosen_student, chosen_class);
+
+    printf("Notas: ");
+    for (int k = 0; k < student->num_grades; k++) {
+        printf("%.2f ", student->grades[k]);
+    }
+    printf("\n");
+
+    float average = calculate_average(student->grades, student->num_grades);
+    printf("Média das notas: %.2f\n", average);
+    printf("Percentual de presença: %.2f%%\n", student->attendance);
+    const char* performance = get_final_performance(average, student->attendance);
+    printf("Desempenho final: %s\n", performance);
+}
+
+void list_all_classes(Class classes[], int num_classes) {
+    if (num_classes == 0) {
+        printf("Nenhuma turma cadastrada.\n");
+        return;
+    }
+
+    printf("\n📚 TURMAS CADASTRADAS:\n");
+    printf("%-20s %10s %10s\n", "Turma", "Alunos", "Aprovados");
+    printf("─────────────────────────────────────────\n");
+
+    for (int i = 0; i < num_classes; i++) {
+        int approved = 0;
+        for (int j = 0; j < classes[i].num_students; j++) {
+            float avg = calculate_average(classes[i].students[j].grades,
+                                        classes[i].students[j].num_grades);
+            if (get_final_performance(avg, classes[i].students[j].attendance)[0] == 'A') {
+                approved++;
+            }
+        }
+        printf("%-20s %10d %10d\n", classes[i].name, classes[i].num_students, approved);
+    }
+}
+
+void class_report(Class classes[], int num_classes) {
+    if (num_classes == 0) {
+        printf("Nenhuma turma cadastrada.\n");
+        return;
+    }
+
+    char chosen_class[MAX_NAME_LENGTH];
+    printf("Digite o nome da turma: ");
+    scanf("%s", chosen_class);
+    clear_buffer();
+
+    int class_index = -1;
+    char temp_name[MAX_NAME_LENGTH];
+    strcpy(temp_name, chosen_class);
+    to_lower(temp_name);
+
+    for (int i = 0; i < num_classes; i++) {
+        char class_name_lower[MAX_NAME_LENGTH];
+        strcpy(class_name_lower, classes[i].name);
+        to_lower(class_name_lower);
+        if (strcmp(class_name_lower, temp_name) == 0) {
+            class_index = i;
+            strcpy(chosen_class, classes[i].name);
+            break;
+        }
+    }
+
+    if (class_index == -1) {
+        printf("Turma não encontrada.\n");
+        return;
+    }
+
+    printf("\n📊 RELATÓRIO DA TURMA %s\n", chosen_class);
+    printf("%-25s %8s %8s %10s\n", "Aluno", "Média", "Presença", "Status");
+    printf("───────────────────────────────────────────────────────\n");
+
+    int total_approved = 0, total_reproved = 0;
+    float total_avg = 0.0;
+
+    for (int j = 0; j < classes[class_index].num_students; j++) {
+        Student *s = &classes[class_index].students[j];
+        float avg = calculate_average(s->grades, s->num_grades);
+        total_avg += avg;
+
+        const char* status = get_final_performance(avg, s->attendance);
+        printf("%-25s %8.2f %7.1f%% %10s\n", s->name, avg, s->attendance, status);
+
+        if (status[0] == 'A') total_approved++;
+        else total_reproved++;
+    }
+
+    printf("───────────────────────────────────────────────────────\n");
+    printf("TOTAL: %d alunos | Aprovados: %d | Reprovados: %d\n",
+           classes[class_index].num_students, total_approved, total_reproved);
+    printf("Média geral da turma: %.2f\n", total_avg / classes[class_index].num_students);
+}
+
+void edit_student_data(Class classes[], int num_classes) {
+    char class_name[MAX_NAME_LENGTH], student_name[MAX_NAME_LENGTH];
+
+    printf("Digite o nome da turma: ");
+    scanf("%s", class_name);
+    clear_buffer();
+
+    printf("Digite o nome do aluno: ");
+    scanf("%s", student_name);
+    clear_buffer();
+
+    int class_index = -1, student_index = -1;
+    char temp_class[MAX_NAME_LENGTH], temp_student[MAX_NAME_LENGTH];
+
+    strcpy(temp_class, class_name); to_lower(temp_class);
+    strcpy(temp_student, student_name); to_lower(temp_student);
+
+    for (int i = 0; i < num_classes; i++) {
+        char cname[MAX_NAME_LENGTH];
+        strcpy(cname, classes[i].name);
+        to_lower(cname);
+        if (strcmp(cname, temp_class) == 0) {
+            class_index = i;
+            for (int j = 0; j < classes[i].num_students; j++) {
+                char sname[MAX_NAME_LENGTH];
+                strcpy(sname, classes[i].students[j].name);
+                to_lower(sname);
+                if (strcmp(sname, temp_student) == 0) {
+                    student_index = j;
+                    break;
+                }
+            }
+            break;
+        }
+    }
+
+    if (class_index == -1 || student_index == -1) {
+        printf("Turma ou aluno não encontrado.\n");
+        return;
+    }
+
+    Student *student = &classes[class_index].students[student_index];
+    printf("\n✏️  EDITANDO: %s (%s)\n", student->name, classes[class_index].name);
+
+    printf("1. Editar notas\n2. Editar presença\n3. Cancelar\nEscolha: ");
+    int edit_choice;
+    scanf("%d", &edit_choice);
+    clear_buffer();
+
+    switch(edit_choice) {
+        case 1: {
+            printf("Número de notas (0-%d): ", MAX_GRADES_PER_STUDENT);
+            scanf("%d", &student->num_grades);
+            clear_buffer();
+            if (student->num_grades > MAX_GRADES_PER_STUDENT || student->num_grades < 0) {
+                printf("Número inválido!\n");
+                return;
+            }
+            for (int k = 0; k < student->num_grades; k++) {
+                printf("Nota %d (0-10): ", k+1);
+                scanf("%f", &student->grades[k]);
+                clear_buffer();
+            }
+            break;
+        }
+        case 2: {
+            printf("Presença (0-100): ");
+            scanf("%f", &student->attendance);
+            clear_buffer();
+            break;
+        }
+        default:
+            printf("Cancelado.\n");
+            return;
+    }
+
+    printf("Dados atualizados com sucesso!\n");
+}
+
+int main() {
+    const char *filename = "data.txt";
+    Class classes[MAX_CLASSES];
+    int num_classes = 0;
+    int save_pending = 0;
+
+    if (load_data(classes, &num_classes, filename) != 0) {
+        printf("Iniciando com dados vazios...\n");
+    }
+
+    printf("🔥 Bem-vindo ao Gerenciador de Turmas!\n");
+
+    while (1) {
+        show_menu();
+        int choice;
+        scanf("%d", &choice);
+        clear_buffer();
+
+        switch(choice) {
+            case 1:
+                add_new_class(classes, &num_classes);
+                save_pending = 1;
+                break;
+            case 2:
+                access_data(classes, num_classes);
+                break;
+            case 3:
+                list_all_classes(classes, num_classes);
+                break;
+            case 4:
+                class_report(classes, num_classes);
+                break;
+            case 5:
+                edit_student_data(classes, num_classes);
+                save_pending = 1;
+                break;
+            case 6:
+                if (save_pending) {
+                    printf("Salvando dados");
+                    for (int i = 0; i < 3; i++) {
+                        printf(".");
+                        fflush(stdout);
+                        for (int j = 0; j < 5000000; j++);
+                    }
+                    if (save_data(classes, num_classes, filename) == 0) {
+                        printf("\n✅ Dados salvos com sucesso!\n");
+                    } else {
+                        printf("\n❌ Erro ao salvar!\n");
+                    }
+                }
+                printf("👋 Até logo!\n");
+                return 0;
+            default:
+                printf("❌ Opção inválida! Tente novamente.\n");
+        }
+    }
+
+    return 0;
+}
